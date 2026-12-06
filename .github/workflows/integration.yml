@@ -1,0 +1,31 @@
+name: Integration
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - name: Install AWS Emulator
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/aws-emulator.deb" \
+            https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_1.0.813-1_amd64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/aws-emulator.deb"
+          aws-emulator --version
+      - run: npm ci
+      - run: make format test
