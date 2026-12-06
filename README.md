@@ -4,6 +4,9 @@
 
 Test an SQS worker end to end on [AWS Emulator](https://github.com/aws/aws-emulator). Terraform provisions a fresh queue and table, then the TypeScript worker processes jobs through the AWS SDK. The same command runs locally and in GitHub Actions without an AWS account.
 
+![Terminal demo of Terraform provisioning and all three passing worker scenarios](docs/demo.gif)
+
+[View the GitHub Actions run behind the demo](https://github.com/EnesCkmk1/typescript-worker/actions/runs/47642328427).
 
 ## Run it
 
