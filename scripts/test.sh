@@ -38,8 +38,8 @@ if [[ -z "$startup" ]]; then
   exit 1
 fi
 
-EMULATOR_ENDPOINT=$(node -p 'JSON.parse(process.argv[1]).endpoint_url' "$startup")
-ca_file=$(node -p 'JSON.parse(process.argv[1]).ca_file' "$startup")
+EMULATOR_ENDPOINT=$(node -p 'JSON.parse(process.argv[1]).fields.endpoint_url' "$startup")
+ca_file=$(node -p 'JSON.parse(process.argv[1]).fields.ca_file' "$startup")
 export EMULATOR_ENDPOINT
 export NODE_EXTRA_CA_CERTS="$ca_file"
 export AWS_EC2_METADATA_DISABLED=true
