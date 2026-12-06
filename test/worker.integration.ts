@@ -40,6 +40,15 @@ async function read(jobId: string) {
   return Item?.payload?.S;
 }
 
+async function waitForRedelivery() {
+  let result = await processNext(worker);
+  const deadline = Date.now() + 10_000;
+  while (result === "empty" && Date.now() < deadline) {
+    result = await processNext(worker);
+  }
+  return result;
+}
+
 test("SQS to DynamoDB worker", async (t) => {
   t.after(() => {
     sqs.destroy();
@@ -69,13 +78,33 @@ test("SQS to DynamoDB worker", async (t) => {
     }), /injected failure before write/);
     assert.equal(await read("invoice-002"), undefined);
 
-    let result = await processNext(worker);
-    const deadline = Date.now() + 10_000;
-    while (result === "empty" && Date.now() < deadline) {
-      result = await processNext(worker);
-    }
-    assert.equal(result, "processed");
+    assert.equal(await waitForRedelivery(), "processed");
     assert.equal(await read("invoice-002"), "retry payload");
+    await delay(3100);
+    assert.equal(await processNext(worker), "empty");
+  });
+
+  await t.test("preserves the write when SQS acknowledgement fails", async () => {
+    await send("invoice-003", "persisted before acknowledgement");
+    const middlewareName = "failAcknowledgement";
+    sqs.middlewareStack.add(
+      (next, context) => async (args) => {
+        if (context.commandName === "DeleteMessageCommand") {
+          throw new Error("injected acknowledgement failure");
+        }
+        return next(args);
+      },
+      { name: middlewareName, step: "initialize" },
+    );
+    try {
+      await assert.rejects(processNext(worker), /injected acknowledgement failure/);
+      assert.equal(await read("invoice-003"), "persisted before acknowledgement");
+    } finally {
+      sqs.middlewareStack.remove(middlewareName);
+    }
+
+    assert.equal(await waitForRedelivery(), "duplicate");
+    assert.equal(await read("invoice-003"), "persisted before acknowledgement");
     await delay(3100);
     assert.equal(await processNext(worker), "empty");
   });
